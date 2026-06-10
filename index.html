@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dino Highway 3D</title>
+<style>
+body{margin:0;background:#111;color:white;font-family:sans-serif;overflow:hidden}
+#ui{position:fixed;left:10px;top:10px;background:#0008;padding:10px;border-radius:10px}
+canvas{display:block}
+</style>
+</head>
+<body>
+<div id="ui">
+🏎️ Dino Highway 3D<br>
+점수: <span id="score">0</span><br>
+코인: <span id="coins">0</span>
+</div>
+<canvas id="c"></canvas>
+<script>
+const canvas=document.getElementById("c"),ctx=canvas.getContext("2d");
+function resize(){canvas.width=innerWidth;canvas.height=innerHeight;}
+resize(); onresize=resize;
+
+let lane=1, score=0, coins=0, speed=10, gameOver=false;
+let objs=[];
+const scoreEl=document.getElementById("score");
+const coinsEl=document.getElementById("coins");
+
+function spawn(){
+ let r=Math.random();
+ if(r<0.15) objs.push({type:"dino",lane:Math.floor(Math.random()*3),z:120});
+ else if(r<0.25) objs.push({type:"coin",lane:Math.floor(Math.random()*3),z:120});
+ else if(r<0.28) objs.push({type:"boss",lane:1,z:150});
+ else objs.push({type:"car",lane:Math.floor(Math.random()*3),z:120});
+}
+setInterval(()=>!gameOver&&spawn(),700);
+
+function move(dir){ lane=Math.max(0,Math.min(2,lane+dir)); }
+
+addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft") move(-1);
+ if(e.key==="ArrowRight") move(1);
+});
+
+let sx=null;
+canvas.addEventListener("touchstart",e=>sx=e.touches[0].clientX);
+canvas.addEventListener("touchend",e=>{
+ let dx=e.changedTouches[0].clientX-sx;
+ if(dx>30) move(1);
+ if(dx<-30) move(-1);
+});
+
+function laneX(l){ return canvas.width/2 + (l-1)*160; }
+
+function drawRoad(){
+ ctx.fillStyle="#222"; ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle="#444";
+ ctx.beginPath();
+ ctx.moveTo(canvas.width*0.25,canvas.height);
+ ctx.lineTo(canvas.width*0.45,0);
+ ctx.lineTo(canvas.width*0.55,0);
+ ctx.lineTo(canvas.width*0.75,canvas.height);
+ ctx.fill();
+}
+
+function loop(){
+ requestAnimationFrame(loop);
+ drawRoad();
+ if(gameOver){
+   ctx.fillStyle="white";
+   ctx.font="50px sans-serif";
+   ctx.fillText("GAME OVER",canvas.width/2-170,canvas.height/2);
+   return;
+ }
+
+ objs.forEach(o=>o.z-=speed*0.6);
+
+ for(let i=objs.length-1;i>=0;i--){
+   let o=objs[i];
+   let scale=(140-o.z)/140;
+   let x=laneX(o.lane);
+   let y=canvas.height*(0.15+scale*0.85);
+   let size=30+scale*120;
+
+   if(o.type==="coin"){
+      ctx.fillStyle="gold";
+      ctx.beginPath(); ctx.arc(x,y,size*0.25,0,6.28); ctx.fill();
+   } else if(o.type==="dino"){
+      ctx.fillStyle="lime";
+      ctx.fillRect(x-size/2,y-size/2,size,size);
+      ctx.fillText("🦖",x-size/2,y+10);
+   } else if(o.type==="boss"){
+      ctx.fillStyle="purple";
+      ctx.fillRect(x-size,y-size/2,size*2,size);
+   } else {
+      ctx.fillStyle="red";
+      ctx.fillRect(x-size/2,y-size/2,size,size);
+   }
+
+   if(o.z<8){
+      if(o.lane===lane){
+         if(o.type==="coin"){ coins+=5; }
+         else { gameOver=true; }
+      }
+      objs.splice(i,1);
+   }
+ }
+
+ // player
+ let px=laneX(lane);
+ ctx.fillStyle="cyan";
+ ctx.fillRect(px-40,canvas.height-140,80,120);
+
+ score++;
+ if(score%1000===0) speed++;
+
+ scoreEl.textContent=Math.floor(score/10);
+ coinsEl.textContent=coins;
+
+ // drift effect
+ if(Math.random()<0.02){
+   ctx.fillStyle="#fff4";
+   ctx.fillRect(px-60,canvas.height-40,120,8);
+ }
+}
+loop();
+</script>
+</body>
+</html>
